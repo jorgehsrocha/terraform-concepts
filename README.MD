@@ -1,50 +1,69 @@
-# Projeto exemplo sobre Terraform
+# Projeto Exemplo: Terraform
 
-## 1. O que é o terraform ?
+> Repositório educacional sobre conceitos fundamentais do Terraform.
 
-Terraform é uma ferramenta IaC (infraestutura as code) que permite criar, mudar e disponibilizar recursos de infraestrutura de forma segura utilizando código.
+## Sumário
 
-É uma ferramenta Open Source, disponibilizada pela Hashicorp, a qual integra-se com inúmeros cloud providers.
+1. [O que é o Terraform?](#1-o-que-é-o-terraform)
+2. [Sintaxe declarativa](#2-sintaxe-declarativa)
+3. [Tipos de valores e operações](#3-tipos-de-valores-e-operações)
+4. [Nested Block Mapping](#4-nested-block-mapping)
+5. [Tipos de blocos](#5-tipos-de-blocos)
+   - [resource](#resource)
+   - [provider](#provider)
+   - [variable](#variable)
+   - [output](#output)
+   - [locals](#locals)
+   - [module](#module)
+   - [terraform](#terraform)
+6. [Meta-argumentos](#6-meta-argumentos)
+7. [Verificações customizadas de implantação](#7-verificações-customizadas-de-implantação)
+8. [Arquivos e extensões](#8-arquivos-e-extensões)
 
-Com o Terraform é possível definir, de maneira declarativa e usando código, a infraestrutura. Para isso, o terraform utiliza linguagem própria para as definições do código e CLI própria para gerenciar a implemantação, estado e plugins da infraestutura.
+---
 
-## 2. Sobre a sintaxe declarativa do terraform
+## 1. O que é o Terraform?
 
-O Terraform possui linguagem própria a qual permite a sua CLI utilizar o seu interpretador para realizar as implementações de infraestrutura.
+Terraform é uma ferramenta de **IaC (Infrastructure as Code)** que permite criar, modificar e provisionar recursos de infraestrutura de forma segura utilizando código.
 
-O principal objetivo da linguagem é declarar recursos de infraestrutura, a qual é representada por objetos da cloud provider.
+É uma ferramenta open source, criada pela HashiCorp, que se integra com inúmeros cloud providers (AWS, GCP, Azure e outros).
+
+Com o Terraform é possível definir infraestrutura de maneira **declarativa**: você descreve o estado desejado da infraestrutura e o Terraform se encarrega de atingi-lo. Para isso, ele usa:
+
+- Uma **linguagem própria** (HCL — HashiCorp Configuration Language) para escrever as configurações;
+- Uma **CLI própria** para gerenciar a implementação, o estado e os plugins da infraestrutura.
+
+---
+
+## 2. Sintaxe declarativa
+
+O objetivo principal da linguagem HCL é declarar recursos de infraestrutura, representados como objetos do cloud provider.
+
+**Estrutura básica de um bloco:**
 
 ```terraform
 resource "aws_vpc" "main" {
   cidr_block = var.base_cidr_block
 }
 
-<BLOCK TYPE> "<BLOCK LABEL>" "<BLOCK LABEL>" {
-  # Block body
-  <IDENTIFIER> = <EXPRESSION> # Argument
+<TIPO DO BLOCO> "<LABEL>" "<LABEL>" {
+  # Corpo do bloco
+  <IDENTIFICADOR> = <EXPRESSÃO> # Argumento
 }
 ```
 
-**A estrutura de linguagem do Terraform consistem em elementos:**
+A linguagem do Terraform é composta por três elementos principais:
 
-### Blocos
+| Elemento | Descrição |
+|---|---|
+| **Blocos** | Estruturas que representam uma configuração de infraestrutura (ex.: VPC, subnets). Podem ter zero ou mais labels para identificação e reutilização. |
+| **Identificadores** | Representam propriedades do recurso configurado no bloco (ex.: IP de subnet, role de IAM). |
+| **Expressões** | São os valores atribuídos aos identificadores. |
 
-São definições de implementações que representam configurações da infraestrutura. Por exemplo, definir o recurso VPC, subnets e etc. 
+> **Nota:** A ordem dos blocos **não interfere** no resultado final. O Terraform identifica as dependências entre blocos de forma implícita (por referências) ou explícita (com `depends_on`).
 
-Os blocos podem receber nenhum ou vários labels, os quais são utilizados para identificar e reutilizar o bloco em outras declarações de blocos.
+**Exemplo completo de configuração:**
 
-### Identificadores
-
-São representações da configurações do recurso que é implementado no bloco. Por exemplo, um ip de subnet, role de uma IAM, etc.
-
-### Expressões
-
-Representa a definição do identificador. A expressão é o valor do identificador.
-
-> A ordem dos blocos não tem interferência no resultado final. O Terraform considera o relacionamento entre blocos algo implícito e explícito.
-
-
-**Exemplo de configuração do Terraform**
 ```terraform
 terraform {
   required_providers {
@@ -58,13 +77,13 @@ terraform {
 variable "aws_region" {}
 
 variable "base_cidr_block" {
-  description = "A /16 CIDR range definition, such as 10.1.0.0/16, that the VPC will use"
-  default = "10.1.0.0/16"
+  description = "Um range CIDR /16, como 10.1.0.0/16, que a VPC irá utilizar"
+  default     = "10.1.0.0/16"
 }
 
 variable "availability_zones" {
-  description = "A list of availability zones in which to create subnets"
-  type = list(string)
+  description = "Lista de zonas de disponibilidade onde as subnets serão criadas"
+  type        = list(string)
 }
 
 provider "aws" {
@@ -72,57 +91,57 @@ provider "aws" {
 }
 
 resource "aws_vpc" "main" {
-  # Referencing the base_cidr_block variable allows the network address
-  # to be changed without modifying the configuration.
+  # Referenciar a variável permite alterar o endereço de rede sem modificar a configuração.
   cidr_block = var.base_cidr_block
 }
 
 resource "aws_subnet" "az" {
-  # Create one subnet for each given availability zone.
+  # Cria uma subnet para cada zona de disponibilidade informada.
   count = length(var.availability_zones)
 
-  # For each subnet, use one of the specified availability zones.
   availability_zone = var.availability_zones[count.index]
 
-  # By referencing the aws_vpc.main object, Terraform knows that the subnet
-  # must be created only after the VPC is created.
+  # Ao referenciar aws_vpc.main, o Terraform sabe que a subnet
+  # só pode ser criada depois que a VPC for criada.
   vpc_id = aws_vpc.main.id
 
-  # Built-in functions and operators can be used for simple transformations of
-  # values, such as computing a subnet address. Here we create a /20 prefix for
-  # each subnet, using consecutive addresses for each availability zone,
-  # such as 10.1.16.0/20 .
-  cidr_block = cidrsubnet(aws_vpc.main.cidr_block, 4, count.index+1)
+  # Calcula um prefixo /20 para cada subnet usando endereços consecutivos.
+  cidr_block = cidrsubnet(aws_vpc.main.cidr_block, 4, count.index + 1)
 }
 ```
 
-## 3. Tipos de valores e operações no Terraform
+---
 
-Por ser IaC, o Terraform tem capacidade de receber tipos de valores como outra linguagem de programação. 
+## 3. Tipos de valores e operações
 
-Os tipos de valores que pode ser aplicados são:
+O Terraform suporta os seguintes tipos de valores:
 
-- Boolean;
-- Number;
-- Object;
-- Array;
-- Null;
+| Tipo | Exemplo |
+|---|---|
+| `bool` | `true`, `false` |
+| `number` | `42`, `3.14` |
+| `string` | `"us-east-1"` |
+| `list` | `["a", "b", "c"]` |
+| `object` | `{ name = "foo", age = 42 }` |
+| `null` | `null` |
 
-Desta forma, é possível realizar operações como:
+Com esses tipos, é possível realizar operações como:
 
-- Claúsulas condicionais;
-- Contar itens de uma lista;
-- Realizar operações entre números;
-- Concatenar strings;
-- Aplicar valor null;
-- etc.
+- Cláusulas condicionais;
+- Contagem de itens de uma lista;
+- Operações aritméticas;
+- Concatenação de strings;
+- Atribuição de valor `null`.
 
-## 4. Nested Block Mapping de tipos Object
+---
 
-O Terraform consegue interpretar estrutura simplificada de Nested Objects. Dessa forma é possível simplificar escritas como:
+## 4. Nested Block Mapping
 
-**De:**
-```terraform
+O Terraform interpreta estruturas aninhadas (*nested objects*) de forma simplificada, tornando a configuração mais legível.
+
+**JSON verboso:**
+
+```json
 {
   "resource": {
     "aws_instance": {
@@ -135,7 +154,9 @@ O Terraform consegue interpretar estrutura simplificada de Nested Objects. Dessa
   }
 }
 ```
-**Para:**
+
+**HCL equivalente:**
+
 ```terraform
 resource "aws_instance" "example" {
   lifecycle {
@@ -144,63 +165,35 @@ resource "aws_instance" "example" {
 }
 ```
 
-## 5. Tipos de blocos do Terraform
+---
 
-Blocos são estruturas que configura de recursos e outras definição de configurações do cloud provider.
+## 5. Tipos de blocos
 
-Há especificidades no Terraform quanto a implementação desses blocos para que a configuração da infraestrutura seja aplicada corretamente. Para isso, o Terraform divide essas configurações em tipos de blocos no arquivo de configuração. 
+Blocos são as estruturas fundamentais da configuração do Terraform. Cada tipo tem uma responsabilidade específica.
 
-Estes são os tipos de blocos do Terraform:
+### `resource`
 
-### Resources
-
-Representam objetos com definições das configurações da ingraestrutura. Cada "resource" possui itens relacionado que definem o objeto que está sendo configurado para essa infraestrutura. 
-
-A sintaxe para um block de resource:
+Define um objeto de infraestrutura gerenciado pelo Terraform. Cada resource possui atributos que configuram o objeto correspondente no cloud provider.
 
 ```terraform
-resource "aws_istance" "example" {
-	provider = "aws.foo"
+resource "aws_instance" "example" {
+  provider = "aws.foo"
 }
 ```
 
-Este trecho pode conter definições de relacionamento entre outros blocos. Algumas das definições existente e que correlacionam os blocos:
+### `provider`
 
-- **depends_on:** Define um array de referências a qual o bloco necessita para ser executado;
-- **ignore_changes:** Define quais itens de outros blocos podem ser ignorados para que ele seja executado;
+Configura o cloud provider a ser utilizado, incluindo credenciais e região.
 
-## 6. Tipos de resources
-
-Cada resource é associado a um tipo. Este tipo determina o objeto de configuração de infraestrutura a qual o terraform irá gerenciar.
-
-### Providers
-
-Determina a configuração e premisas da infraestrtura a ser implementada. Os providers podem ser do tipo:
-
-**Requirements** 
-
-Declara os providers e os módulos que é utilizada.
+**Configuração simples:**
 
 ```terraform
-terraform "required_providers" "my_cloud" {
-	source = 'mycorp/mycloud'
-	version = '~> 1.0'
+provider "aws" {
+  region = "us-east-1"
 }
-
-terraform "required_providers" "hashicorp-http" {
-	source = 'mycorp/http'
-	version = '~> 1.0'
-}
-
-terraform "required_providers" "mycorp-http" {
-	source = 'mycorp/http'
-	version = '~> 1.0'
-} 
 ```
 
-**Configuration**
-
-Provê as configurações de provider para cada resource.
+**Múltiplos providers (com alias):**
 
 ```terraform
 provider "aws" {
@@ -213,108 +206,97 @@ provider "aws" {
 }
 ```
 
-### Meta arguments
+### `variable`
 
-São tipos de recursos utilizados no terraform language para executar trecho dos block. Os meta-argumentos são:
-
-- `[depends_on`, for specifying hidden dependencies](https://www.terraform.io/language/meta-arguments/depends_on)
-- `[count`, for creating multiple resource instances according to a count](https://www.terraform.io/language/meta-arguments/count)
-- `[for_each`, to create multiple instances according to a map, or set of strings](https://www.terraform.io/language/meta-arguments/for_each)
-- `[provider`, for selecting a non-default provider configuration](https://www.terraform.io/language/meta-arguments/resource-provider)
-- `[lifecycle`, for lifecycle customizations](https://www.terraform.io/language/meta-arguments/lifecycle)
-- `[provisioner`, for taking extra actions after resource creation](https://www.terraform.io/language/resources/provisioners/syntax)
-
-
-### Variables
-Variables são definições de valores as quais podem ser aplicadas aos resourcers. As variables podem ser reutilizadas entre arquivos de configuração do Terraform.
-
-As variables possuem “tipo”, "valor padrão” e descrição. Podem ser implementadas da seguinte forma:
+Define valores parametrizáveis que podem ser reutilizados entre arquivos de configuração.
 
 ```terraform
 variable "example" {
-	type = "string"
-  default = "Hello"
-	description = "Aqui vai a descrição da variável"
+  type        = string
+  default     = "Hello"
+  description = "Descrição da variável"
 }
 ```
 
-### Outputs
+### `output`
 
-São definições de saída após a implantação do arquivo de configuração na infraestrutura.
-
-Esses outputs são ids, endereços de rede, regras implatadas e etc. Os outputs são escritos pelo próprio Terraform durante a implementação do arquivo de configuração.
-
-São implementados da seguinte forma:
+Define valores de saída exibidos após a implantação, como IDs, endereços de rede e regras aplicadas.
 
 ```terraform
-resouce "aws_instace" "create" {
-	instance_type = "t2.micro"
+resource "aws_instance" "create" {
+  instance_type = "t2.micro"
 }
 
 output "example" {
-	value = aws_instace.create.id
+  value = aws_instance.create.id
 }
 ```
 
-### Locals
+### `locals`
 
-Representam valores locais que podem ser utilizados em outros blocos.
-
-São implementados da seguinte forma:
+Define valores locais reutilizáveis dentro de um mesmo arquivo de configuração.
 
 ```terraform
 locals {
-	instance_name = "${var.instance_name}_aws_instance"
+  instance_name = "${var.instance_name}_aws_instance"
 }
 
-resouce "aws_instace" "create" {
-	instance_type = "t2.micro"
-  name = local.instance_name
+resource "aws_instance" "create" {
+  instance_type = "t2.micro"
+  name          = local.instance_name
 }
 ```
 
-### Modules
+### `module`
 
-Módulos são blocos compactados de configurações de resources. São utilizados para executar resources criados em outras partes da configuração de infraestrutura.
+Agrupa blocos de configuração em unidades reutilizáveis, podendo referenciar configurações de outras partes do projeto ou de registries externos.
 
 ```terraform
 module "example" {
-	source = 'hashicorp/consul/azurecrm'
-	version = '1.0.0'
-	providers.aws = 'aws.usw1'
+  source  = "hashicorp/consul/azurerm"
+  version = "1.0.0"
 }
 ```
 
-### Providers
+### `terraform`
 
-Providers referem-se ao alias e versão da cloud que está sendo implementada pelo projeto.
+Configura o próprio Terraform: versão mínima exigida, providers necessários e o backend onde o `tfstate` é armazenado.
 
-```terraform
-provider "aws" {
-	region = 'us-east-1'
-}
-```
-
-### Terraform
-
-Refere-se a configuração e versão do terraform que está sendo utilizado no projeto, assim como o local onde o tfstate é armazenado e versionado.
 ```terraform
 terraform {
-    required_version = ">=0.13.1"
-    required_providers {
-      aws = ">=3.54.0"
-      local = ">=2.1.0"
-    }
-    backend "s3" {
-      bucket = "myfcbucket"
-      key    = "terraform.tfstate"
-      region = "us-east-1"
-    }
+  required_version = ">=0.13.1"
+  required_providers {
+    aws   = ">=3.54.0"
+    local = ">=2.1.0"
+  }
+  backend "s3" {
+    bucket = "myfcbucket"
+    key    = "terraform.tfstate"
+    region = "us-east-1"
+  }
 }
 ```
 
+---
+
+## 6. Meta-argumentos
+
+Meta-argumentos são argumentos especiais aceitos por qualquer bloco `resource`, independentemente do tipo. Eles controlam o comportamento do Terraform durante a execução.
+
+| Meta-argumento | Descrição |
+|---|---|
+| [`depends_on`](https://www.terraform.io/language/meta-arguments/depends_on) | Especifica dependências ocultas entre recursos |
+| [`count`](https://www.terraform.io/language/meta-arguments/count) | Cria múltiplas instâncias de um recurso com base em um número |
+| [`for_each`](https://www.terraform.io/language/meta-arguments/for_each) | Cria múltiplas instâncias com base em um mapa ou conjunto de strings |
+| [`provider`](https://www.terraform.io/language/meta-arguments/resource-provider) | Seleciona uma configuração de provider não padrão |
+| [`lifecycle`](https://www.terraform.io/language/meta-arguments/lifecycle) | Personaliza o ciclo de vida do recurso |
+| [`provisioner`](https://www.terraform.io/language/resources/provisioners/syntax) | Executa ações adicionais após a criação do recurso |
+
+---
+
 ## 7. Verificações customizadas de implantação
-Durante a implantação da infraestrutura é possível realizar verificações para confirmar se as configurações a ser implantadas seguem uma lista pré-determinada de condições.
+
+É possível definir condições que devem ser atendidas antes ou depois da implantação de um recurso. Isso ajuda a garantir requisitos mínimos e facilita a manutenção futura.
 
 ```terraform
 resource "aws_instance" "example" {
@@ -324,18 +306,16 @@ resource "aws_instance" "example" {
   lifecycle {
     precondition {
       condition     = data.aws_ami.example.architecture == "x86_64"
-      error_message = "The selected AMI must be for the x86_64 architecture."
+      error_message = "A AMI selecionada deve ser para a arquitetura x86_64."
     }
   }
 }
 ```
-Isso facilita o entendimento sobre recursos mínimos, ajudar futuros mantenedores e aplicar o design de configuração.
 
 ### Timeouts
 
-Alguns recursos necessitam ter um prazo máximo de operação. Baseado nisso, o terraform permite definir, para cada bloco de recurso, o tempo máximo de execução para operações "create", "update" e "delete". 
+Para recursos que podem demorar mais do que o esperado, o Terraform permite definir um tempo máximo de execução para as operações `create`, `update` e `delete`.
 
-Veja como é aplicado:
 ```terraform
 resource "aws_db_instance" "example" {
   timeouts {
@@ -345,13 +325,15 @@ resource "aws_db_instance" "example" {
 }
 ```
 
-## 8. Arquivos e configurações necessárias
+---
 
-O terraform tem estrutura e organização própria para utilização dos seus arquivos de configuração.
+## 8. Arquivos e extensões
 
-Os arquivos do terraform possuem as seguintes extensões:
+O Terraform tem uma estrutura de arquivos bem definida:
 
-- **Arquivos de configuração**: É utilizado o `.tf`
-- **Arquivos de variáveis**: É utilizado o `.tfvars`
-- **State da infraestrutura**: É utilizado o `.tfstate`
-- **Arquivo Lock que possui o versionamento das configurações e plugins**: É utilizado o `.lock.hct`
+| Extensão | Finalidade |
+|---|---|
+| `.tf` | Arquivos de configuração principal |
+| `.tfvars` | Arquivos de variáveis |
+| `.tfstate` | Estado atual da infraestrutura gerenciada |
+| `.lock.hcl` | Lock file com versionamento de configurações e plugins |
